@@ -5,9 +5,11 @@ import '../data/db.dart';
 import '../models/profile.dart';
 import 'auth_page.dart';
 import 'home_shell.dart';
-import 'onboarding_page.dart';
 
-/// Decide qual tela mostrar: login, onboarding ou o app.
+typedef ProfileLoader = Future<Profile?> Function();
+typedef SessionSignOut = Future<void> Function();
+
+/// Decide qual tela mostrar: login ou o app.
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
@@ -25,7 +27,10 @@ class AuthGate extends StatelessWidget {
 }
 
 class ProfileGate extends StatefulWidget {
-  const ProfileGate({super.key});
+  const ProfileGate({super.key, this.loadProfile, this.signOut});
+
+  final ProfileLoader? loadProfile;
+  final SessionSignOut? signOut;
 
   @override
   State<ProfileGate> createState() => _ProfileGateState();
@@ -34,14 +39,22 @@ class ProfileGate extends StatefulWidget {
 class _ProfileGateState extends State<ProfileGate> {
   late Future<Profile?> _future;
 
+  Future<Profile?> _loadProfileOrClearSession() async {
+    final loader = widget.loadProfile ?? () => ProfileRepo().fetch();
+    final signOut = widget.signOut ?? () => supa.auth.signOut();
+    final profile = await loader();
+    if (profile == null) await signOut();
+    return profile;
+  }
+
   @override
   void initState() {
     super.initState();
-    _future = ProfileRepo().fetch();
+    _future = _loadProfileOrClearSession();
   }
 
   void _reload() {
-    setState(() => _future = ProfileRepo().fetch());
+    setState(() => _future = _loadProfileOrClearSession());
   }
 
   @override
@@ -86,7 +99,9 @@ class _ProfileGateState extends State<ProfileGate> {
         }
         final profile = snapshot.data;
         if (profile == null) {
-          return OnboardingPage(onSaved: _reload);
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
         return HomeShell(profile: profile, onProfileChanged: _reload);
       },

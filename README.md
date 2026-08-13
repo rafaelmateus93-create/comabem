@@ -66,16 +66,19 @@ supabase/schema.sql schema + políticas RLS
 ## Roadmap
 
 - [x] **Fase 1 (MVP)**: login, metas calculadas/editáveis, diário com macros, água, peso com gráfico
-- [x] **v0.2.0**: IA texto → macros (Edge Function `estimate-food`, claude-opus-5), proteína em destaque, água com incremento atômico (`add_water`)
+- [x] **v0.2.0**: IA texto → macros (Edge Function `estimate-food`, Google Gemini — cota gratuita), proteína em destaque, água com incremento atômico (`add_water`)
 - [ ] **Fase 2**: refeições salvas ("meu almoço padrão"), receitas
 - [ ] **Fase 3**: foto do prato → IA estima macros
 - [ ] **Fase 4**: social — streaks e ranking entre amigos
 
-> A IA exige créditos na conta Anthropic (console.anthropic.com → Billing).
-> Deploy de funções: `npx supabase@latest functions deploy estimate-food --project-ref pnovncbsvmlpmmbfuyce --use-api`
-> com `SUPABASE_ACCESS_TOKEN` do arquivo `.secrets/supabase_access_token.txt`.
+> A IA usa a cota gratuita do Google Gemini. A `GEMINI_API_KEY` fica somente
+> nos segredos da Edge Function `estimate-food` no Supabase; ela não faz parte
+> do APK nem do código versionado. Para publicar a função, use a sessão
+> autenticada da CLI do Supabase:
+> `npx supabase@latest functions deploy estimate-food --project-ref pnovncbsvmlpmmbfuyce --use-api`.
 
 ## Segredos
 
-`.secrets/` está no `.gitignore` e guarda a chave da API Anthropic para a fase 3.
-Nunca colocar essa chave no código do app.
+`.secrets/` está no `.gitignore` para credenciais locais de operação. A chave
+do Gemini deve permanecer nos segredos da Edge Function `estimate-food`.
+Nunca colocar chaves no código do app ou em arquivos versionados.

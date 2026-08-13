@@ -22,3 +22,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/foods.json
+    - assets/branding/comabem_logo.png

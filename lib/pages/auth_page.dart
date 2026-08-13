@@ -88,7 +88,12 @@ class _AuthPageState extends State<AuthPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.restaurant_rounded, size: 64, color: scheme.primary),
+                  Image.asset(
+                    'assets/branding/comabem_logo.png',
+                    width: 88,
+                    height: 88,
+                    semanticLabel: 'Logo ComaBEM',
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     'ComaBEM',

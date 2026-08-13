@@ -137,8 +137,14 @@ auditável em vez de reescrever histórico:
 ```powershell
 git switch main
 git pull --ff-only
-git revert --no-edit 236c186 47092e8 453d1d5 a21fbb2
+$baseMain='1bed578b5e04c7d1e90dac5ff85326b778bd1b79'
+$deliveryCommits = @(git rev-list --first-parent HEAD --not $baseMain)
+if ($deliveryCommits.Count -eq 0) { throw 'Nenhum commit posterior ao ponto-base da main foi encontrado.' }
+git revert --no-edit $deliveryCommits
 ```
 
-O `git revert` gera novos commits de retorno e preserva o ponto anterior da
+`git rev-list` retorna os commits posteriores ao ponto-base da `main` pelo
+primeiro pai, do mais recente para o mais antigo; por isso inclui também
+correções de documentação posteriores sem manter uma lista manual. O
+`git revert` gera novos commits de retorno e preserva o ponto anterior da
 `main` (`1bed578...`) para auditoria.

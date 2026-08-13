@@ -1,6 +1,6 @@
 # Continuidade de entrega — acesso web e marca ComaBEM
 
-Data de referência: 13/08/2026.
+Data de referência: 13/08/2026. Versão atual do app: `0.3.0+3`.
 
 ## Branch e commits
 
@@ -9,9 +9,10 @@ da `main`, `1bed578b5e04c7d1e90dac5ff85326b778bd1b79`.
 
 - `a21fbb270d14224c89195a17de51a7b1c27f98e7` — retorna sessões sem perfil ao login;
 - `453d1d505db7a943aa345a5e7e173d95271e959b` — aplica a marca ComaBEM nas plataformas.
+- `47092e8` — atualiza README e cria esta continuidade de entrega.
 
-O commit desta documentação deve ser mantido junto desses dois commits na mesma
-branch antes de abrir ou publicar a alteração.
+Esses commits devem permanecer juntos na branch antes de abrir ou publicar a
+alteração.
 
 ## Problema corrigido e fluxo final
 
@@ -64,19 +65,46 @@ nesta máquina o Gradle pode falhar ao abrir o socket de loopback no diretório
 temporário padrão. O artefato esperado é
 `build\app\outputs\flutter-apk\app-release.apk`.
 
-Depois do build, confira tamanho, hash e assinatura:
+Depois do build, confira tamanho, hash e assinatura. O bloco localiza a versão
+mais recente de `apksigner.bat` nos SDKs usuais e prepara o Java do processo sem
+alterar `JAVA_HOME` ou `PATH` de forma persistente:
 
 ```powershell
 $apk='build\app\outputs\flutter-apk\app-release.apk'
 Get-Item -LiteralPath $apk | Select-Object FullName,Length,LastWriteTime
 Get-FileHash -Algorithm SHA256 -LiteralPath $apk
-& 'C:\Android\Sdk\build-tools\37.0.0\apksigner.bat' verify --verbose --print-certs $apk
+
+$sdkRoots = @(
+  (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),
+  'C:\Android\Sdk'
+) | Where-Object { Test-Path -LiteralPath $_ }
+$apksigner = $sdkRoots |
+  ForEach-Object {
+    Get-ChildItem -LiteralPath (Join-Path $_ 'build-tools') -Filter apksigner.bat -File -Recurse -ErrorAction SilentlyContinue
+  } |
+  Sort-Object { [version]$_.Directory.Name } -Descending |
+  Select-Object -First 1
+if (-not $apksigner) { throw 'apksigner.bat não foi encontrado nos Android SDKs locais.' }
+
+$jbr = @(
+  $env:JAVA_HOME,
+  'C:\Program Files\Android\Android Studio\jbr',
+  'C:\Program Files\JetBrains\Android Studio\jbr'
+) | Where-Object {
+  $_ -and (Test-Path -LiteralPath (Join-Path $_ 'bin\java.exe'))
+} | Select-Object -First 1
+if (-not $jbr) { throw 'Java/JBR não encontrado; instale o Android Studio ou defina JAVA_HOME somente nesta sessão.' }
+
+$env:JAVA_HOME = $jbr
+$env:PATH = "$(Join-Path $jbr 'bin');$env:PATH"
+& $apksigner.FullName verify --verbose --print-certs $apk
 ```
 
 Verificação de 13/08/2026: `app-release.apk` com 54.877.979 bytes (52,3 MB),
 gerado às 10:16:21 -03:00, SHA-256
 `ED777A19708B8C1FA6C4E15A5833EC4AC88A3697F67492041035F70696E26C7D`.
-O `apksigner` 37.0.0 confirmou a assinatura v2 por um único certificado
+Foi encontrada a versão 37.0.0 do `apksigner`; ela confirmou a assinatura v2
+por um único certificado
 `CN=Android Debug`. Atualize esses dados ao gerar um APK novo, pois o binário e
 seu hash mudam a cada build.
 
@@ -109,9 +137,8 @@ auditável em vez de reescrever histórico:
 ```powershell
 git switch main
 git pull --ff-only
-git revert --no-edit <commit-da-documentacao> 453d1d5 a21fbb2
+git revert --no-edit 47092e8 453d1d5 a21fbb2
 ```
 
-Substitua `<commit-da-documentacao>` pelo hash do commit `docs: update ComaBEM
-deployment continuity`. O `git revert` gera novos commits de retorno e preserva
-o ponto anterior da `main` (`1bed578...`) para auditoria.
+O `git revert` gera novos commits de retorno e preserva o ponto anterior da
+`main` (`1bed578...`) para auditoria.

@@ -137,7 +137,7 @@ auditável em vez de reescrever histórico:
 ```powershell
 git switch main
 git pull --ff-only
-git revert --no-edit 47092e8 453d1d5 a21fbb2
+git revert --no-edit 236c186 47092e8 453d1d5 a21fbb2
 ```
 
 O `git revert` gera novos commits de retorno e preserva o ponto anterior da

@@ -1,22 +1,6 @@
 const fs = require('node:fs/promises');
-const fsSync = require('node:fs');
 const path = require('node:path');
-
-function loadSharp() {
-  try {
-    return require('sharp');
-  } catch (localError) {
-    const temporaryNodeModules = process.env.PATH.split(path.delimiter)
-      .map((entry) => path.dirname(entry))
-      .find((entry) => fsSync.existsSync(path.join(entry, 'sharp', 'package.json')));
-    if (temporaryNodeModules) {
-      return require(path.join(temporaryNodeModules, 'sharp'));
-    }
-    throw localError;
-  }
-}
-
-const sharp = loadSharp();
+const sharp = require('sharp');
 
 const root = path.resolve(__dirname, '..');
 const masterLogoPath = path.join(root, 'assets', 'branding', 'comabem_logo.svg');

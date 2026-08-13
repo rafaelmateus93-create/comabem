@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/auth_onboarding.dart';
 import '../data/db.dart';
 
+typedef SignUpOperation =
+    Future<bool> Function({
+      required String email,
+      required String password,
+      required Map<String, dynamic> data,
+    });
+
 class AuthPage extends StatefulWidget {
-  const AuthPage({super.key});
+  const AuthPage({super.key, this.signUp});
+
+  final SignUpOperation? signUp;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -36,25 +46,44 @@ class _AuthPageState extends State<AuthPage> {
           password: _password.text,
         );
       } else {
-        final res = await supa.auth.signUp(
+        final signUp = widget.signUp ?? _signUp;
+        final hasSession = await signUp(
           email: _email.text.trim(),
           password: _password.text,
+          data: const {onboardingPendingMetadataKey: true},
         );
-        if (res.session == null && mounted) {
-          messenger.showSnackBar(const SnackBar(
-            content: Text(
-                'Conta criada! Confirme seu e-mail antes de entrar (verifique a caixa de entrada).'),
-          ));
+        if (!hasSession && mounted) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Conta criada! Confirme seu e-mail antes de entrar (verifique a caixa de entrada).',
+              ),
+            ),
+          );
         }
       }
     } on AuthException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(_friendlyError(e))));
     } catch (e) {
       messenger.showSnackBar(
-          SnackBar(content: Text('Erro de conexão. Tente novamente. ($e)')));
+        SnackBar(content: Text('Erro de conexão. Tente novamente. ($e)')),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<bool> _signUp({
+    required String email,
+    required String password,
+    required Map<String, dynamic> data,
+  }) async {
+    final response = await supa.auth.signUp(
+      email: email,
+      password: password,
+      data: data,
+    );
+    return response.session != null;
   }
 
   String _friendlyError(AuthException e) {
@@ -99,9 +128,9 @@ class _AuthPageState extends State<AuthPage> {
                     'ComaBEM',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: scheme.primary,
-                        ),
+                      fontWeight: FontWeight.bold,
+                      color: scheme.primary,
+                    ),
                   ),
                   Text(
                     'Seu diário de refeições e macros',
@@ -130,7 +159,8 @@ class _AuthPageState extends State<AuthPage> {
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
                         icon: Icon(
-                            _obscure ? Icons.visibility : Icons.visibility_off),
+                          _obscure ? Icons.visibility : Icons.visibility_off,
+                        ),
                         onPressed: () => setState(() => _obscure = !_obscure),
                       ),
                     ),
@@ -154,9 +184,11 @@ class _AuthPageState extends State<AuthPage> {
                     onPressed: _busy
                         ? null
                         : () => setState(() => _isLogin = !_isLogin),
-                    child: Text(_isLogin
-                        ? 'Não tem conta? Criar uma agora'
-                        : 'Já tem conta? Entrar'),
+                    child: Text(
+                      _isLogin
+                          ? 'Não tem conta? Criar uma agora'
+                          : 'Já tem conta? Entrar',
+                    ),
                   ),
                 ],
               ),

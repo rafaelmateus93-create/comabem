@@ -1,14 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/auth_onboarding.dart';
 import '../data/db.dart';
 import '../models/profile.dart';
 
+typedef ProfileSaver = Future<void> Function(Profile profile);
+typedef OnboardingPendingClearer = Future<void> Function();
+typedef CurrentUserIdReader = String Function();
+
 /// Cadastro/edição do perfil: dados corporais + metas calculadas e editáveis.
 class OnboardingPage extends StatefulWidget {
-  const OnboardingPage({super.key, this.existing, required this.onSaved});
+  const OnboardingPage({
+    super.key,
+    this.existing,
+    required this.onSaved,
+    this.saveProfile,
+    this.clearOnboardingPending,
+    this.currentUserId,
+  });
 
   final Profile? existing;
   final VoidCallback onSaved;
+  final ProfileSaver? saveProfile;
+  final OnboardingPendingClearer? clearOnboardingPending;
+  final CurrentUserIdReader? currentUserId;
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
@@ -55,7 +71,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
   @override
   void dispose() {
     for (final c in [
-      _name, _age, _height, _weight, _kcal, _protein, _carbs, _fat, _water,
+      _name,
+      _age,
+      _height,
+      _weight,
+      _kcal,
+      _protein,
+      _carbs,
+      _fat,
+      _water,
     ]) {
       c.dispose();
     }
@@ -67,9 +91,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final height = double.tryParse(_height.text.replaceAll(',', '.'));
     final weight = double.tryParse(_weight.text.replaceAll(',', '.'));
     if (age == null || height == null || weight == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Preencha idade, altura e peso para calcular.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Preencha idade, altura e peso para calcular.'),
+        ),
+      );
       return;
     }
     final t = Targets.calculate(
@@ -99,7 +125,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final profile = Profile(
-        id: currentUserId,
+        id: widget.currentUserId?.call() ?? currentUserId,
         name: _name.text.trim(),
         sex: _sex,
         age: int.parse(_age.text),
@@ -113,7 +139,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
         fatTarget: int.parse(_fat.text),
         waterTargetMl: int.parse(_water.text),
       );
-      await ProfileRepo().save(profile);
+      final saveProfile = widget.saveProfile ?? ProfileRepo().save;
+      await saveProfile(profile);
+      if (!_isEditing) {
+        final clearOnboardingPending =
+            widget.clearOnboardingPending ?? _clearOnboardingPending;
+        await clearOnboardingPending();
+      }
       if (mounted) {
         if (_isEditing) Navigator.of(context).pop();
         widget.onSaved();
@@ -123,6 +155,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _clearOnboardingPending() async {
+    await supa.auth.updateUser(
+      UserAttributes(data: const {onboardingPendingMetadataKey: false}),
+    );
   }
 
   String? _requiredNumber(String? v) {
@@ -185,8 +223,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     child: TextFormField(
                       controller: _height,
                       keyboardType: TextInputType.number,
-                      decoration:
-                          const InputDecoration(labelText: 'Altura (cm)'),
+                      decoration: const InputDecoration(
+                        labelText: 'Altura (cm)',
+                      ),
                       validator: _requiredNumber,
                     ),
                   ),
@@ -194,10 +233,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   Expanded(
                     child: TextFormField(
                       controller: _weight,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration:
-                          const InputDecoration(labelText: 'Peso (kg)'),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(labelText: 'Peso (kg)'),
                       validator: _requiredNumber,
                     ),
                   ),
@@ -206,20 +245,25 @@ class _OnboardingPageState extends State<OnboardingPage> {
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _activity,
-                decoration:
-                    const InputDecoration(labelText: 'Nível de atividade'),
+                decoration: const InputDecoration(
+                  labelText: 'Nível de atividade',
+                ),
                 items: Profile.activityLabels.entries
-                    .map((e) => DropdownMenuItem(
+                    .map(
+                      (e) => DropdownMenuItem(
                         value: e.key,
-                        child: Text(e.value, overflow: TextOverflow.ellipsis)))
+                        child: Text(e.value, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
                     .toList(),
                 onChanged: (v) => setState(() => _activity = v!),
               ),
               const SizedBox(height: 16),
               SegmentedButton<String>(
                 segments: Profile.goalLabels.entries
-                    .map((e) =>
-                        ButtonSegment(value: e.key, label: Text(e.value)))
+                    .map(
+                      (e) => ButtonSegment(value: e.key, label: Text(e.value)),
+                    )
                     .toList(),
                 selected: {_goal},
                 onSelectionChanged: (s) => setState(() => _goal = s.first),
@@ -234,9 +278,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text('Metas diárias',
-                                style:
-                                    Theme.of(context).textTheme.titleMedium),
+                            child: Text(
+                              'Metas diárias',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
                           TextButton.icon(
                             onPressed: _recalculate,
@@ -256,11 +301,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         controller: _protein,
                         keyboardType: TextInputType.number,
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 18),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
                         decoration: const InputDecoration(
                           labelText: 'Proteína (g) — a meta mais importante',
-                          prefixIcon: Icon(Icons.fitness_center,
-                              color: Color(0xFFD32F2F)),
+                          prefixIcon: Icon(
+                            Icons.fitness_center,
+                            color: Color(0xFFD32F2F),
+                          ),
                         ),
                         validator: _requiredNumber,
                       ),
@@ -272,7 +321,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               controller: _kcal,
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(
-                                  labelText: 'Calorias (kcal)'),
+                                labelText: 'Calorias (kcal)',
+                              ),
                               validator: _requiredNumber,
                             ),
                           ),
@@ -282,7 +332,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               controller: _water,
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(
-                                  labelText: 'Água (ml)'),
+                                labelText: 'Água (ml)',
+                              ),
                               validator: _requiredNumber,
                             ),
                           ),
@@ -296,7 +347,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               controller: _carbs,
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(
-                                  labelText: 'Carboidrato (g)'),
+                                labelText: 'Carboidrato (g)',
+                              ),
                               validator: _requiredNumber,
                             ),
                           ),
@@ -306,7 +358,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               controller: _fat,
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(
-                                  labelText: 'Gordura (g)'),
+                                labelText: 'Gordura (g)',
+                              ),
                               validator: _requiredNumber,
                             ),
                           ),

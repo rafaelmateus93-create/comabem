@@ -1,0 +1,10 @@
+{
+  "name": "comabem-brand-tools",
+  "private": true,
+  "scripts": {
+    "generate:brand": "node tool/generate_brand_assets.cjs"
+  },
+  "devDependencies": {
+    "sharp": "0.35.3"
+  }
+}

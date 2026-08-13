@@ -1,46 +1,67 @@
 # Continuidade de entrega — acesso web e marca ComaBEM
 
-Data de referência: 13/08/2026. Versão atual do app: `0.3.0+3`.
+Data de referência: 13/08/2026. Versão atual do código-fonte: `0.3.0+3`.
 
-## Branch e commits
+## Estado publicado antes da correção final
 
-A alteração está na branch `feat/web-login-branding` e parte do commit anterior
-da `main`, `1bed578b5e04c7d1e90dac5ff85326b778bd1b79`.
+- Ponto-base anterior à entrega: `1bed578b5e04c7d1e90dac5ff85326b778bd1b79`.
+- SHA publicado antes desta onda final:
+  `1141fd8b66c63b9fbc3d4312753fce0445ed0156`.
+- Execução publicada no GitHub Actions: `31705602915`.
+- Produção web: `https://comabem.pages.dev`.
+- APK local verificado: SHA-256
+  `ED777A19708B8C1FA6C4E15A5833EC4AC88A3697F67492041035F70696E26C7D`.
+- APK produzido pela CI na execução acima: SHA-256 registrado como
+  `1A499D...DD00F`. Este é um artefato diferente do APK local e, por isso, os
+  hashes não devem ser comparados como se fossem o mesmo binário.
 
-- `a21fbb270d14224c89195a17de51a7b1c27f98e7` — retorna sessões sem perfil ao login;
-- `453d1d505db7a943aa345a5e7e173d95271e959b` — aplica a marca ComaBEM nas plataformas.
-- `47092e8` — atualiza README e cria esta continuidade de entrega.
+A correção final descrita neste documento ainda depende da revisão, do push e
+da publicação pelo controlador. A tag imutável
+`comabem-v0.3.0-login-branding` também está pendente e não deve ser tratada
+como existente até essa etapa.
 
-Esses commits devem permanecer juntos na branch antes de abrir ou publicar a
-alteração.
+## Fluxo final de autenticação
 
-## Problema corrigido e fluxo final
-
-Na web, uma sessão persistida sem perfil não pode mais pular a tela de login e
-abrir o onboarding. O `AuthGate` continua sendo a fonte única da decisão:
+O `AuthGate` permanece como fonte única da decisão observável:
 
 ```text
 Sem sessão -> Login
 Sessão com perfil -> Aplicativo
-Sessão sem perfil -> encerrar sessão uma única vez -> Login
+Sessão sem perfil + onboarding_pending=true -> Onboarding
+Sessão sem perfil + marcador ausente/inativo -> encerrar sessão uma vez -> Login
 Erro ao carregar perfil -> Tentar novamente ou Sair
 ```
 
-O encerramento da sessão incompleta ocorre fora de `build`, enquanto a interface
-exibe um carregamento curto. Não houve mudança de schema, RLS, contas ou chaves
-do Supabase.
+O fluxo atual de `Criar conta` grava `onboarding_pending=true` no metadata do
+usuário do Supabase. Depois que o primeiro perfil é salvo, o app atualiza esse
+metadata para `false` e recarrega o perfil, entrando no aplicativo. Assim, um
+cadastro novo pode concluir o onboarding, enquanto uma sessão antiga ou
+incompleta sem marcador continua sendo encerrada. Não houve mudança de schema,
+RLS ou configuração do projeto Supabase.
 
-## Inventário da marca
+## Inventário e geração reproduzível da marca
 
 - Mestre vetorial: `assets/branding/comabem_logo.svg`.
 - Logo Flutter: `assets/branding/comabem_logo.png`, declarada em `pubspec.yaml`
   e mostrada no carregamento e no login.
 - Web/PWA: `web/favicon.png`, `web/icons/Icon-192.png`,
   `web/icons/Icon-512.png`, `web/icons/Icon-maskable-192.png` e
-  `web/icons/Icon-maskable-512.png`; o `web/manifest.json` referencia os quatro
-  ícones PWA.
-- Android: `android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`.
-- O gerador determinístico dos derivados está em `tool/generate_brand_assets.cjs`.
+  `web/icons/Icon-maskable-512.png`.
+- Android:
+  `android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`.
+- Gerador: `tool/generate_brand_assets.cjs`.
+
+O Sharp é uma dependência de desenvolvimento Node fixada exatamente em
+`package.json` e `package-lock.json`. Ele serve somente à geração dos ativos e
+não é uma dependência de runtime do Flutter. Em uma instalação limpa, execute:
+
+```powershell
+npm ci
+npm run generate:brand
+```
+
+Uma segunda execução de `npm run generate:brand` deve preservar dimensões e
+SHA-256 de todos os PNGs derivados.
 
 ## IA e segredos
 
@@ -53,6 +74,8 @@ Supabase. Não registrar valores de chaves em arquivos, commits, APK ou logs.
 Execute na raiz do repositório, em uma verificação fresca:
 
 ```powershell
+npm ci
+npm run generate:brand
 flutter pub get
 flutter test
 flutter analyze
@@ -100,51 +123,65 @@ $env:PATH = "$(Join-Path $jbr 'bin');$env:PATH"
 & $apksigner.FullName verify --verbose --print-certs $apk
 ```
 
-Verificação de 13/08/2026: `app-release.apk` com 54.877.979 bytes (52,3 MB),
-gerado às 10:16:21 -03:00, SHA-256
-`ED777A19708B8C1FA6C4E15A5833EC4AC88A3697F67492041035F70696E26C7D`.
-Foi encontrada a versão 37.0.0 do `apksigner`; ela confirmou a assinatura v2
-por um único certificado
-`CN=Android Debug`. Atualize esses dados ao gerar um APK novo, pois o binário e
-seu hash mudam a cada build.
+O APK local registrado acima tinha 54.877.979 bytes e assinatura v2 por um
+único certificado `CN=Android Debug`. Gere e registre novos dados somente se um
+novo APK for criado.
 
 ## Limitações conhecidas
 
 - O APK de release usa a assinatura debug padrão; ele é apropriado para
-  distribuição direta de teste, não para uma distribuição ampla. Para uma
-  assinatura própria, configurar um keystore em `android/key.properties` sem
-  versioná-lo.
+  distribuição direta de teste, não para distribuição ampla.
 - A validação visual web exige abrir o build local sem sessão do domínio e
   conferir login, splash, favicon, manifesto, console e larguras abaixo e acima
-  de 520 px. Ela não substitui a publicação ou a validação de uma sessão real
-  de usuário.
-- Publicação em Cloudflare Pages e alterações de Supabase estão fora desta
-  entrega; dependem da confirmação final de Rafael.
+  de 520 px. Ela não substitui a publicação ou a validação de uma sessão real.
+- Push, publicação, criação da tag e alterações em Supabase ou Cloudflare estão
+  fora desta onda final e dependem do controlador.
 
-## Recuperação sem `git reset --hard`
+## Recuperação auditável pelo endpoint imutável
 
-Enquanto a alteração ainda estiver só nesta branch, volte ao estado anterior da
-`main` com:
-
-```powershell
-git switch main
-git pull --ff-only
-```
-
-Isso não apaga a branch de trabalho. Depois de mesclada, crie uma reversão
-auditável em vez de reescrever histórico:
+Depois que o controlador criar e publicar a tag
+`comabem-v0.3.0-login-branding`, use o fluxo abaixo. Ele resolve a tag, valida
+o intervalo e cria commits de reversão; nunca reescreve o histórico.
 
 ```powershell
 git switch main
 git pull --ff-only
-$baseMain='1bed578b5e04c7d1e90dac5ff85326b778bd1b79'
-$deliveryCommits = @(git rev-list --first-parent HEAD --not $baseMain)
-if ($deliveryCommits.Count -eq 0) { throw 'Nenhum commit posterior ao ponto-base da main foi encontrado.' }
+
+$releaseTag='comabem-v0.3.0-login-branding'
+$base='1bed578b5e04c7d1e90dac5ff85326b778bd1b79'
+
+git fetch origin "refs/tags/${releaseTag}:refs/tags/${releaseTag}"
+if ($LASTEXITCODE -ne 0) { throw "Não foi possível buscar a tag $releaseTag." }
+
+$endpoint=(git rev-parse --verify "${releaseTag}^{commit}").Trim()
+if ($LASTEXITCODE -ne 0 -or -not $endpoint) { throw "A tag $releaseTag não resolve para um commit." }
+
+git merge-base --is-ancestor $base $endpoint
+if ($LASTEXITCODE -ne 0) { throw 'O ponto-base não é ancestral do endpoint etiquetado.' }
+
+$range='{0}..{1}' -f $base,$endpoint
+$mergeCommits=@(git rev-list --merges $range)
+if ($mergeCommits.Count -gt 0) {
+  throw "O intervalo $range contém merge commits; reversão automática abortada."
+}
+
+$deliveryCommits=@(git rev-list --first-parent $range)
+if ($deliveryCommits.Count -eq 0) { throw "Nenhum commit foi encontrado em $range." }
+
+Write-Host "Intervalo exato a reverter: $range"
+git log --first-parent --oneline $range
+Write-Host 'Commits em ordem de reversão, do mais recente para o mais antigo:'
+$deliveryCommits | ForEach-Object { Write-Host $_ }
+
+$expectedConfirmation="REVERTER $range"
+$confirmation=Read-Host "Digite '$expectedConfirmation' para confirmar"
+if ($confirmation -cne $expectedConfirmation) { throw 'Confirmação divergente; nenhuma reversão foi criada.' }
+
 git revert --no-edit $deliveryCommits
+if ($LASTEXITCODE -ne 0) { throw 'A reversão falhou; resolva o conflito sem reescrever o histórico.' }
 ```
 
-`git rev-list` retorna os commits posteriores ao ponto-base da `main` pelo
-primeiro pai, do mais recente para o mais antigo; por isso inclui também
-correções de documentação posteriores sem manter uma lista manual. O
-`git revert` gera novos commits de retorno e preserva o ponto anterior da
-`main` (`1bed578...`) para auditoria.
+`git rev-list --first-parent` enumera somente o primeiro pai entre o ponto-base
+e o commit resolvido da tag, na ordem exigida pelo `git revert`: do mais recente
+para o mais antigo. O fluxo aborta antes da reversão se encontrar merge commits
+ou qualquer divergência estrutural.

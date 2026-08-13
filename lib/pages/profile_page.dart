@@ -109,7 +109,7 @@ class ProfilePage extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           Text(
-            'ComaBEM v0.1.0\nValores nutricionais aproximados (base Tabela TACO).',
+            'Valores nutricionais aproximados (base Tabela TACO).',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),

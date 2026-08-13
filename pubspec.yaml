@@ -1,0 +1,24 @@
+name: comabem
+description: "ComaBEM - registro de refeicoes e macros para voce e seus amigos."
+publish_to: 'none'
+version: 0.3.0+3
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.8.0
+  fl_chart: ^1.0.0
+  intl: ^0.20.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/foods.json

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "comabem-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "serve", "build/web", "-l", "5000", "--no-clipboard"],
+      "port": 5000
+    }
+  ]
+}
